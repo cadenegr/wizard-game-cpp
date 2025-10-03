@@ -37,10 +37,11 @@ std::string GameLogic::getTrumpSuit(const std::pair<int, std::string>& trumpCard
 }
 
 // Determine the winner of a trick
-// Returns the index (0-based) of the winning player
+// Returns the index (0-based) of the winning player in play order
 int GameLogic::determineTrickWinner(
     const std::vector<std::pair<int, std::string>>& cardsPlayed,
-    const std::pair<int, std::string>& trumpCard
+    const std::pair<int, std::string>& trumpCard,
+    const std::vector<PlayerSeat*>& playersInOrder
 ) const {
     
     if (cardsPlayed.empty()) {
@@ -68,7 +69,10 @@ int GameLogic::determineTrickWinner(
     
     // Evaluate each card
     for (size_t i = 0; i < cardsPlayed.size(); i++) {
-        std::cout << "Player " << (i + 1) << " played: " 
+        // Display with actual player name instead of "Player 1, Player 2"
+        std::string playerName = (i < playersInOrder.size()) ? playersInOrder[i]->getPlayerName() : "Player";
+        
+        std::cout << playerName << " played: " 
                   << cardsPlayed[i].first << " " << cardsPlayed[i].second;
         
         if (isWizard(cardsPlayed[i])) {
@@ -87,7 +91,9 @@ int GameLogic::determineTrickWinner(
         std::cout << std::endl;
     }
     
-    std::cout << "Winner: Player " << (winnerIndex + 1) 
+    std::string winnerName = (winnerIndex < static_cast<int>(playersInOrder.size())) ? 
+                             playersInOrder[winnerIndex]->getPlayerName() : "Player";
+    std::cout << "Winner: " << winnerName
               << " with " << winningCard.first << " " << winningCard.second << std::endl;
     std::cout << "========================\n" << std::endl;
     
@@ -175,8 +181,10 @@ bool GameLogic::hasLeadSuit(
     }
     
     for (const auto& card : playerHand) {
-        // Don't count Wizards or Jesters as having the suit
-        if (!isWizard(card) && !isJester(card) && card.second == leadSuit) {
+        // Count ALL cards of the lead suit, including Wizards and Jesters
+        // If you have ANY card of the lead suit, you must play a card of that suit
+        // (though Wizards and Jesters of any suit can always be played)
+        if (card.second == leadSuit) {
             return true;
         }
     }

@@ -44,8 +44,8 @@ void GameEngine::initialize(int numPlayers) {
     table = new CenterTable(numPlayers);
     turnManager = new TurnManager();
     scoreCalculator = new ScoreCalculator();
-    moveHandler = new Move();
     gameLogic = new GameLogic();
+    moveHandler = new Move(gameLogic);  // Pass GameLogic to Move for suit validation
     
     // Create players
     std::cout << "Creating players..." << std::endl;
@@ -282,13 +282,23 @@ void GameEngine::playRound() {
         // Trump card remains the same for entire round (drawn in collectPredictions)
         // No need to draw trump here
         
+        // Track which player index played each card (to map winner back correctly)
+        std::vector<int> playerIndices;
+        std::vector<PlayerSeat*> playersInOrder;
+        
         // Each player plays a card in turn order
         for (int i = 0; i < numberOfPlayers; i++) {
             PlayerSeat* currentPlayer = turnManager->getCurrentPlayer();
+            int currentPlayerIndex = turnManager->getCurrentIndex();
+            
             currentPlayer->setTurn(true);
             
             // Execute move
             moveHandler->executeMove(currentPlayer, table);
+            
+            // Track this player's index and pointer in play order
+            playerIndices.push_back(currentPlayerIndex);
+            playersInOrder.push_back(currentPlayer);
             
             currentPlayer->setTurn(false);
             turnManager->nextTurn();
@@ -298,20 +308,28 @@ void GameEngine::playRound() {
         std::vector<std::pair<int, std::string>> cardsPlayed = table->getPlayedCards();
         std::pair<int, std::string> trumpCard = table->getTrumpCard();
         
-        int winnerIndex = gameLogic->determineTrickWinner(cardsPlayed, trumpCard);
+        // determineTrickWinner returns index in cardsPlayed array (play order)
+        int winnerPlayOrder = gameLogic->determineTrickWinner(cardsPlayed, trumpCard, playersInOrder);
         
-        if (winnerIndex >= 0 && winnerIndex < numberOfPlayers) {
-            players[winnerIndex]->addTricksWon(1);
-            std::cout << "🏆 " << players[winnerIndex]->getPlayerName() 
+        // Map back to actual player index in players array
+        int actualWinnerIndex = -1;
+        if (winnerPlayOrder >= 0 && winnerPlayOrder < numberOfPlayers) {
+            actualWinnerIndex = playerIndices[winnerPlayOrder];
+            players[actualWinnerIndex]->addTricksWon(1);
+            std::cout << "🏆 " << players[actualWinnerIndex]->getPlayerName() 
                       << " wins the trick! (Total tricks: " 
-                      << players[winnerIndex]->getTricksWon() << ")\n" << std::endl;
+                      << players[actualWinnerIndex]->getTricksWon() << ")\n" << std::endl;
         }
         
-        // Clear the trick and reset turn to starting player (unless last trick)
+        // Clear the trick and set winner to start next trick (unless last trick)
         if (trickNum < tricksToPlay) {
             std::cout << "Trick complete! Clearing table...\n" << std::endl;
-            table->clearRound();
-            turnManager->resetTurn();  // Reset to starting player for next trick
+            table->clearPlayedCards();  // Only clear played cards, NOT trump
+            
+            // Winner of this trick starts the next trick
+            if (actualWinnerIndex >= 0) {
+                turnManager->setTurnIndex(actualWinnerIndex);
+            }
         }
     }
 }

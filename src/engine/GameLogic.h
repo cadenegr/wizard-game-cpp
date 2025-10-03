@@ -23,10 +23,11 @@ public:
     ~GameLogic();
     
     // Main trick winner determination
-    // Returns the index of the winning player
+    // Returns the index of the winning player (in play order, not player array)
     int determineTrickWinner(
         const std::vector<std::pair<int, std::string>>& cardsPlayed,
-        const std::pair<int, std::string>& trumpCard
+        const std::pair<int, std::string>& trumpCard,
+        const std::vector<PlayerSeat*>& playersInOrder
     ) const;
     
     // Card comparison - returns true if card1 beats card2
