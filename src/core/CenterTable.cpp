@@ -83,6 +83,11 @@ int CenterTable::getPlayedCardsCount() const {
     return cardsDisplayed.size();
 }
 
+// Get all played cards
+const std::vector<std::pair<int, std::string>>& CenterTable::getPlayedCards() const {
+    return cardsDisplayed;
+}
+
 // Set number of plays (usually from currentRound)
 void CenterTable::setNumberPlays(int plays) {
     numberPlays = plays;

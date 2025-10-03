@@ -32,6 +32,11 @@ public:
     // After 3 errors, automatically chooses first card (index 0)
     int getCardChoice(PlayerSeat* player);
     
+    // Get trick prediction from player (with error handling)
+    // Returns the predicted number of tricks (0 to maxTricks)
+    // After 3 errors, defaults to 0
+    int getTrickPrediction(PlayerSeat* player, int maxTricks);
+    
     // Reset error count
     void resetErrors();
     

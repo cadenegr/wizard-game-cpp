@@ -113,6 +113,55 @@ bool Move::executeMove(PlayerSeat* player, CenterTable* table) {
     return true;
 }
 
+// Get trick prediction from player with error handling
+int Move::getTrickPrediction(PlayerSeat* player, int maxTricks) {
+    if (player == nullptr) {
+        std::cout << "Error: Player is null!" << std::endl;
+        return 0;
+    }
+    
+    int prediction = -1;
+    int localErrorCount = 0;
+    const int maxErrors = 3;
+    
+    std::cout << "\n" << player->getPlayerName() << ", predict tricks (0-" << maxTricks << "): ";
+    
+    while (localErrorCount < maxErrors) {
+        std::cin >> prediction;
+        
+        // Check for input failure (non-integer input)
+        if (std::cin.fail()) {
+            std::cin.clear();  // Clear error flags
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');  // Discard invalid input
+            localErrorCount++;
+            std::cout << "Invalid input! Please enter a number." << std::endl;
+            
+            if (localErrorCount < maxErrors) {
+                std::cout << player->getPlayerName() << ", predict tricks (0-" << maxTricks << "): ";
+            }
+            continue;
+        }
+        
+        // Check if prediction is within valid range
+        if (prediction < 0 || prediction > maxTricks) {
+            localErrorCount++;
+            std::cout << "Invalid prediction! Must be between 0 and " << maxTricks << "." << std::endl;
+            
+            if (localErrorCount < maxErrors) {
+                std::cout << player->getPlayerName() << ", predict tricks (0-" << maxTricks << "): ";
+            }
+            continue;
+        }
+        
+        // Valid prediction
+        return prediction;
+    }
+    
+    // Max errors reached - default to 0
+    std::cout << "Too many errors! Defaulting to 0 tricks." << std::endl;
+    return 0;
+}
+
 // Reset error count
 void Move::resetErrors() {
     errorCount = 0;

@@ -16,6 +16,7 @@ PlayerSeat::PlayerSeat() {
     move = nullptr;
     score = 0;
     turn = false;
+    tricksWon = 0;
 }
 
 // Constructor with custom name
@@ -27,6 +28,7 @@ PlayerSeat::PlayerSeat(const std::string& name) {
     move = nullptr;
     score = 0;
     turn = false;
+    tricksWon = 0;
 }
 
 // Destructor
@@ -57,6 +59,21 @@ int PlayerSeat::getScore() const {
 
 bool PlayerSeat::getTurn() const {
     return turn;
+}
+
+int PlayerSeat::getTricksWon() const {
+    return tricksWon;
+}
+
+int PlayerSeat::getCurrentPrediction() const {
+    if (predictionHistory.empty()) {
+        return 0;  // Default if no prediction made
+    }
+    return predictionHistory.back();  // Return most recent prediction
+}
+
+const std::vector<int>& PlayerSeat::getPredictionHistory() const {
+    return predictionHistory;
 }
 
 // Setters
@@ -99,10 +116,26 @@ void PlayerSeat::displayInfo() const {
     std::cout << "Score: " << score << std::endl;
     std::cout << "Turn: " << (turn ? "Yes" : "No") << std::endl;
     std::cout << "Cards in hand: " << hand.size() << std::endl;
+    std::cout << "Tricks won: " << tricksWon << std::endl;
+    std::cout << "Current prediction: " << getCurrentPrediction() << std::endl;
     std::cout << "Cards: " << (cards != nullptr ? "Assigned" : "Not assigned") << std::endl;
     std::cout << "Trick: " << (trick != nullptr ? "Assigned" : "Not assigned") << std::endl;
     std::cout << "Move: " << (move != nullptr ? "Assigned" : "Not assigned") << std::endl;
     std::cout << "=======================\n" << std::endl;
+}
+
+// Trick management methods
+void PlayerSeat::setPrediction(int prediction) {
+    predictionHistory.push_back(prediction);
+    std::cout << playerName << " prediction stored: " << prediction << std::endl;
+}
+
+void PlayerSeat::addTricksWon(int tricks) {
+    tricksWon += tricks;
+}
+
+void PlayerSeat::resetTricksWon() {
+    tricksWon = 0;
 }
 
 // Hand management methods

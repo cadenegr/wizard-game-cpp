@@ -6,6 +6,7 @@
 #include "../core/Trick.h"
 #include "TurnManager.h"
 #include "ScoreCalculator.h"
+#include "GameLogic.h"
 #include "../input/Move.h"
 #include <iostream>
 
@@ -17,6 +18,7 @@ GameEngine::GameEngine() {
     turnManager = nullptr;
     scoreCalculator = nullptr;
     moveHandler = nullptr;
+    gameLogic = nullptr;
     isRunning = false;
     numberOfPlayers = 0;
 }
@@ -43,6 +45,7 @@ void GameEngine::initialize(int numPlayers) {
     turnManager = new TurnManager();
     scoreCalculator = new ScoreCalculator();
     moveHandler = new Move();
+    gameLogic = new GameLogic();
     
     // Create players
     std::cout << "Creating players..." << std::endl;
@@ -66,6 +69,9 @@ void GameEngine::gameLoop() {
     std::cout << "║        GAME START!                 ║" << std::endl;
     std::cout << "╚════════════════════════════════════╝\n" << std::endl;
     
+    // Pre-game: Determine who starts first
+    preGame();
+    
     while (isRunning && !checkGameEnd()) {
         setupRound();
         dealCards();
@@ -77,11 +83,110 @@ void GameEngine::gameLoop() {
         // Move to next round
         round->nextRound();
         
+        // Rotate starting player for next round
+        if (!checkGameEnd()) {
+            turnManager->rotateStartingPlayer();
+        }
+        
         // Check if game should end
         if (checkGameEnd()) {
             endGame();
         }
     }
+}
+
+// Pre-game: Determine starting player by dealing one card to each
+void GameEngine::preGame() {
+    std::cout << "\n╔════════════════════════════════════════════════════════════╗" << std::endl;
+    std::cout << "║              PRE-GAME: DETERMINE STARTING PLAYER           ║" << std::endl;
+    std::cout << "╚════════════════════════════════════════════════════════════╝\n" << std::endl;
+    
+    int attempts = 0;
+    const int maxAttempts = 3;
+    bool startingPlayerFound = false;
+    int startingPlayerIndex = 0;
+    
+    while (attempts < maxAttempts && !startingPlayerFound) {
+        attempts++;
+        
+        if (attempts > 1) {
+            std::cout << "\n⚠️  Tie detected! Attempt " << attempts << " of " << maxAttempts << "...\n" << std::endl;
+        }
+        
+        // Shuffle deck
+        deck->shuffleCards();
+        
+        // Deal one card to each player
+        std::cout << "Dealing one card to each player...\n" << std::endl;
+        for (auto player : players) {
+            player->drawFromDeck(deck);
+        }
+        
+        // Display each player's card
+        std::cout << "╔════════════════════════════════════╗" << std::endl;
+        std::cout << "║        CARDS DEALT:                ║" << std::endl;
+        std::cout << "╠════════════════════════════════════╣" << std::endl;
+        
+        std::vector<std::pair<int, std::string>> dealtCards;
+        for (auto player : players) {
+            if (player->getHandSize() > 0) {
+                std::pair<int, std::string> card = player->getCardAt(0);
+                dealtCards.push_back(card);
+                
+                std::cout << "║ " << player->getPlayerName() << ": [" 
+                          << card.first << " " << card.second << "]";
+                int padding = 22 - player->getPlayerName().length() 
+                            - std::to_string(card.first).length() 
+                            - card.second.length();
+                for (int i = 0; i < padding; i++) std::cout << " ";
+                std::cout << "║" << std::endl;
+            }
+        }
+        std::cout << "╚════════════════════════════════════╝\n" << std::endl;
+        
+        // Find highest card
+        int highestValue = -1;
+        int highestCount = 0;
+        startingPlayerIndex = 0;
+        
+        for (size_t i = 0; i < dealtCards.size(); i++) {
+            if (dealtCards[i].first > highestValue) {
+                highestValue = dealtCards[i].first;
+                startingPlayerIndex = i;
+                highestCount = 1;
+            } else if (dealtCards[i].first == highestValue) {
+                highestCount++;
+            }
+        }
+        
+        // Check if there's a tie
+        if (highestCount == 1) {
+            startingPlayerFound = true;
+            std::cout << "🎯 " << players[startingPlayerIndex]->getPlayerName() 
+                      << " has the highest card [" << highestValue << "]!" << std::endl;
+            std::cout << "   " << players[startingPlayerIndex]->getPlayerName() 
+                      << " will start the game!\n" << std::endl;
+        } else {
+            std::cout << "⚠️  Multiple players have the highest card [" << highestValue << "]" << std::endl;
+        }
+        
+        // Clear players' hands for the actual game
+        for (auto player : players) {
+            player->clearHand();
+        }
+    }
+    
+    // If still no unique winner after max attempts, default to first player
+    if (!startingPlayerFound) {
+        std::cout << "\n⚠️  No unique highest card after " << maxAttempts << " attempts." << std::endl;
+        std::cout << "   Defaulting to " << players[0]->getPlayerName() << " to start.\n" << std::endl;
+        startingPlayerIndex = 0;
+    }
+    
+    // Set the starting player in TurnManager
+    turnManager->setStartingPlayer(startingPlayerIndex);
+    
+    std::cout << "════════════════════════════════════════════════════════════\n" << std::endl;
 }
 
 // Setup each round
@@ -94,11 +199,19 @@ void GameEngine::setupRound() {
     table->clearPlayedCards();
     table->clearTrump();
     
+    // Reset tricks won for all players
+    for (auto player : players) {
+        player->resetTricksWon();
+    }
+    
     // Set number of plays for this round
     table->setNumberPlays(round->getCurrentRound());
     
     // Shuffle deck for new round
     deck->shuffleCards();
+    
+    // Reset turn to current starting player
+    turnManager->resetTurn();
 }
 
 // Deal cards to all players
@@ -118,13 +231,40 @@ void GameEngine::dealCards() {
 void GameEngine::collectPredictions() {
     std::cout << "\n--- PREDICTION PHASE ---\n" << std::endl;
     
-    for (auto player : players) {
-        // For now, simple prediction (in future, add AI or player input)
-        int prediction = 0;  // Default prediction
-        std::cout << player->getPlayerName() << " predicts: " << prediction << " tricks" << std::endl;
-        
-        // Store prediction in Trick object (you may want to add Trick to PlayerSeat)
+    // Check if this is the last round (no trump card)
+    bool isLastRound = (round->getCurrentRound() == round->getNumberRounds());
+    
+    if (isLastRound) {
+        std::cout << "⚠️  LAST ROUND - NO TRUMP! Follow suit rules apply.\n" << std::endl;
+    } else {
+        // Draw trump card BEFORE predictions (except last round)
+        table->drawTrump(deck);
     }
+    
+    std::cout << "Starting with: " << turnManager->getCurrentPlayer()->getPlayerName() << "\n" << std::endl;
+    
+    int maxTricks = round->getCurrentRound();  // Max tricks possible this round
+    
+    // Each player predicts in turn order
+    for (int i = 0; i < numberOfPlayers; i++) {
+        PlayerSeat* currentPlayer = turnManager->getCurrentPlayer();
+        
+        // Get prediction from player (via Move class with error handling)
+        int prediction = moveHandler->getTrickPrediction(currentPlayer, maxTricks);
+        
+        // Store prediction in PlayerSeat
+        currentPlayer->setPrediction(prediction);
+        
+        // Move to next player
+        turnManager->nextTurn();
+    }
+    
+    if (!isLastRound) {
+        table->displayCards();  // Show trump and empty table
+    }
+
+    // Reset turn back to starting player for the actual play
+    turnManager->resetTurn();
     
     std::cout << std::endl;
 }
@@ -136,12 +276,13 @@ void GameEngine::playRound() {
     int tricksToPlay = round->getCurrentRound();
     
     for (int trickNum = 1; trickNum <= tricksToPlay; trickNum++) {
-        std::cout << "\n>> Trick " << trickNum << " of " << tricksToPlay << " <<\n" << std::endl;
+        std::cout << "\n>> Trick " << trickNum << " of " << tricksToPlay << " <<" << std::endl;
+        std::cout << "   Starting with: " << turnManager->getCurrentPlayer()->getPlayerName() << "\n" << std::endl;
         
-        // Draw trump card
-        table->drawTrump(deck);
+        // Trump card remains the same for entire round (drawn in collectPredictions)
+        // No need to draw trump here
         
-        // Each player plays a card
+        // Each player plays a card in turn order
         for (int i = 0; i < numberOfPlayers; i++) {
             PlayerSeat* currentPlayer = turnManager->getCurrentPlayer();
             currentPlayer->setTurn(true);
@@ -153,10 +294,24 @@ void GameEngine::playRound() {
             turnManager->nextTurn();
         }
         
-        // All players have played - clear the round
+        // All players have played - determine winner
+        std::vector<std::pair<int, std::string>> cardsPlayed = table->getPlayedCards();
+        std::pair<int, std::string> trumpCard = table->getTrumpCard();
+        
+        int winnerIndex = gameLogic->determineTrickWinner(cardsPlayed, trumpCard);
+        
+        if (winnerIndex >= 0 && winnerIndex < numberOfPlayers) {
+            players[winnerIndex]->addTricksWon(1);
+            std::cout << "🏆 " << players[winnerIndex]->getPlayerName() 
+                      << " wins the trick! (Total tricks: " 
+                      << players[winnerIndex]->getTricksWon() << ")\n" << std::endl;
+        }
+        
+        // Clear the trick and reset turn to starting player (unless last trick)
         if (trickNum < tricksToPlay) {
-            std::cout << "\nTrick complete! Clearing table...\n" << std::endl;
+            std::cout << "Trick complete! Clearing table...\n" << std::endl;
             table->clearRound();
+            turnManager->resetTurn();  // Reset to starting player for next trick
         }
     }
 }
@@ -165,11 +320,22 @@ void GameEngine::playRound() {
 void GameEngine::calculateScores() {
     std::cout << "\n--- CALCULATING SCORES ---\n" << std::endl;
     
-    // For now, simple scoring (add 10 points per round)
-    // In future, implement proper Wizard scoring logic
+    // Collect predictions and actual tricks
+    std::vector<int> predictions;
+    std::vector<int> actualTricks;
+    
     for (auto player : players) {
-        player->addScore(10);
-        std::cout << player->getPlayerName() << " score: " << player->getScore() << std::endl;
+        predictions.push_back(player->getCurrentPrediction());
+        actualTricks.push_back(player->getTricksWon());
+    }
+    
+    // Use ScoreCalculator to update scores
+    scoreCalculator->updatePlayerScores(players, predictions, actualTricks);
+    
+    // Display updated scores
+    std::cout << "\n--- UPDATED SCORES ---" << std::endl;
+    for (auto player : players) {
+        std::cout << player->getPlayerName() << ": " << player->getScore() << " points" << std::endl;
     }
     
     std::cout << std::endl;
@@ -177,18 +343,30 @@ void GameEngine::calculateScores() {
 
 // Display round/game results
 void GameEngine::displayResults() {
-    std::cout << "\n╔════════════════════════════════════╗" << std::endl;
-    std::cout << "║       ROUND RESULTS                ║" << std::endl;
-    std::cout << "╠════════════════════════════════════╣" << std::endl;
+    std::cout << "\n╔════════════════════════════════════════════════════════╗" << std::endl;
+    std::cout << "║                  ROUND RESULTS                         ║" << std::endl;
+    std::cout << "╠════════════════════════════════════════════════════════╣" << std::endl;
+    std::cout << "║  Player   | Predicted | Actual | Total Score           ║" << std::endl;
+    std::cout << "╠════════════════════════════════════════════════════════╣" << std::endl;
     
     for (auto player : players) {
-        std::cout << "║ " << player->getPlayerName() << ": " << player->getScore() << " points";
-        int padding = 27 - player->getPlayerName().length() - std::to_string(player->getScore()).length();
-        for (int i = 0; i < padding; i++) std::cout << " ";
+        std::cout << "║  " << player->getPlayerName();
+        
+        // Padding after name (8 chars for name column)
+        int namePadding = 8 - player->getPlayerName().length();
+        for (int i = 0; i < namePadding; i++) std::cout << " ";
+        
+        std::cout << " |     " << player->getCurrentPrediction() 
+                  << "     |   " << player->getTricksWon() 
+                  << "    |    " << player->getScore();
+        
+        // Padding for score
+        int scorePadding = 18 - std::to_string(player->getScore()).length();
+        for (int i = 0; i < scorePadding; i++) std::cout << " ";
         std::cout << "║" << std::endl;
     }
     
-    std::cout << "╚════════════════════════════════════╝\n" << std::endl;
+    std::cout << "╚════════════════════════════════════════════════════════╝\n" << std::endl;
 }
 
 // Check if game should end
@@ -242,6 +420,7 @@ void GameEngine::cleanup() {
     delete turnManager;
     delete scoreCalculator;
     delete moveHandler;
+    delete gameLogic;
     
     for (auto player : players) {
         delete player;

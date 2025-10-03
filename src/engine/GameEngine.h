@@ -11,6 +11,7 @@ class Round;
 class TurnManager;
 class ScoreCalculator;
 class Move;
+class GameLogic;
 
 class GameEngine {
 private:
@@ -22,6 +23,7 @@ private:
     TurnManager* turnManager;
     ScoreCalculator* scoreCalculator;
     Move* moveHandler;
+    GameLogic* gameLogic;
     
     // Game state
     bool isRunning;
@@ -38,6 +40,7 @@ public:
     void cleanup();                       // Cleanup resources
     
     // Game phases
+    void preGame();                       // Pre-game: determine starting player
     void setupRound();                    // Setup each round
     void dealCards();                     // Deal cards to players
     void collectPredictions();            // Get trick predictions from players

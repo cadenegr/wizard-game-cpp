@@ -10,6 +10,7 @@ class TurnManager {
 private:
     std::vector<PlayerSeat*>* players;  // Reference to players vector
     int currentPlayerIndex;
+    int startingPlayerIndex;  // Who starts each round (rotates)
     int totalPlayers;
 
 public:
@@ -24,12 +25,15 @@ public:
     
     // Turn management
     void nextTurn();
-    void resetTurn();
+    void resetTurn();                    // Reset to current starting player
     void setTurnIndex(int index);
+    void setStartingPlayer(int index);   // Set who starts (from preGame)
+    void rotateStartingPlayer();         // Move to next starting player for new round
     
     // Getters
     PlayerSeat* getCurrentPlayer() const;
     int getCurrentIndex() const;
+    int getStartingPlayerIndex() const;
     int getTotalPlayers() const;
 };
 

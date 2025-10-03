@@ -36,6 +36,7 @@ public:
     void clearPlayedCards();                             // Remove all played cards
     bool isFull() const;                                 // Check if all players have played
     int getPlayedCardsCount() const;
+    const std::vector<std::pair<int, std::string>>& getPlayedCards() const;  // Get all played cards
     
     // Number of plays management
     void setNumberPlays(int plays);

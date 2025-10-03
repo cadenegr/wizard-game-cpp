@@ -29,6 +29,10 @@ private:
     // Game state
     int score;
     bool turn;
+    int tricksWon;  // Tracks tricks won in current round
+    
+    // Prediction history - stores all trick predictions across rounds
+    std::vector<int> predictionHistory;
     
 public:
     // Constructors
@@ -45,6 +49,9 @@ public:
     Move* getMove() const;
     int getScore() const;
     bool getTurn() const;
+    int getTricksWon() const;
+    int getCurrentPrediction() const;  // Get prediction for current round
+    const std::vector<int>& getPredictionHistory() const;
     
     // Setters
     void setPlayerName(const std::string& name);
@@ -58,6 +65,11 @@ public:
     void addScore(int points);
     void resetScore();
     void displayInfo() const;
+    
+    // Trick management
+    void setPrediction(int prediction);      // Set prediction for current round
+    void addTricksWon(int tricks = 1);       // Increment tricks won
+    void resetTricksWon();                   // Reset tricks won (at round start)
     
     // Hand management methods
     bool addCard(const std::pair<int, std::string>& card);       // Add card to hand (checks max 20)
