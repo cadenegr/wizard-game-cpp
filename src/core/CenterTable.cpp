@@ -57,13 +57,14 @@ bool CenterTable::hasTrump() const {
 }
 
 // Add a played card from a player
-void CenterTable::addPlayedCard(const std::pair<int, std::string>& card) {
+void CenterTable::addPlayedCard(const std::pair<int, std::string>& card, const std::string& playerName) {
     if (isFull()) {
         std::cout << "All players have already played! Cannot add more cards." << std::endl;
         return;
     }
     
     cardsDisplayed.push_back(card);
+    playerNames.push_back(playerName);
     std::cout << "Card played: " << card.first << " " << card.second << std::endl;
     displayCards();  // Display after each card is played
 }
@@ -71,6 +72,7 @@ void CenterTable::addPlayedCard(const std::pair<int, std::string>& card) {
 // Clear all played cards
 void CenterTable::clearPlayedCards() {
     cardsDisplayed.clear();
+    playerNames.clear();
 }
 
 // Check if all players have played (vector is full)
@@ -86,6 +88,11 @@ int CenterTable::getPlayedCardsCount() const {
 // Get all played cards
 const std::vector<std::pair<int, std::string>>& CenterTable::getPlayedCards() const {
     return cardsDisplayed;
+}
+
+// Get all player names who played
+const std::vector<std::string>& CenterTable::getPlayerNames() const {
+    return playerNames;
 }
 
 // Set number of plays (usually from currentRound)
@@ -145,6 +152,24 @@ void CenterTable::displayCards() const {
         std::cout << "║ Trump: [None]                  ║" << std::endl;
     }
     
+    // Display lead suit (determined from first non-Jester card played)
+    if (cardsDisplayed.empty()) {
+        std::cout << "║ Lead Suit: [None]              ║" << std::endl;
+    } else {
+        // Find first non-Jester card to determine lead suit
+        std::string leadSuit = "None";
+        for (const auto& card : cardsDisplayed) {
+            if (card.first != 0) {  // Not a Jester (0)
+                leadSuit = card.second;
+                break;
+            }
+        }
+        std::cout << "║ Lead Suit: [" << leadSuit << "]";
+        int padding = 20 - leadSuit.length();
+        for (int i = 0; i < padding; i++) std::cout << " ";
+        std::cout << "║" << std::endl;
+    }
+    
     std::cout << "╠════════════════════════════════╣" << std::endl;
     
     // Display played cards
@@ -153,12 +178,18 @@ void CenterTable::displayCards() const {
     } else {
         std::cout << "║ Played Cards:                  ║" << std::endl;
         for (size_t i = 0; i < cardsDisplayed.size(); i++) {
-            std::cout << "║   Player " << (i + 1) << ": [" 
+            // Use actual player name if available, otherwise fallback to "Player X"
+            std::string playerName = (i < playerNames.size()) ? playerNames[i] : ("Player " + std::to_string(i + 1));
+            
+            std::cout << "║   " << playerName << ": [" 
                       << cardsDisplayed[i].first << " " 
                       << cardsDisplayed[i].second << "]";
-            // Padding
-            int padding = 13 - (std::to_string(cardsDisplayed[i].first).length() 
-                              + cardsDisplayed[i].second.length());
+            
+            // Dynamic padding based on player name length and card length
+            int contentLength = 3 + playerName.length() + 4 + 
+                               std::to_string(cardsDisplayed[i].first).length() + 1 + 
+                               cardsDisplayed[i].second.length() + 1;
+            int padding = 32 - contentLength;
             for (int j = 0; j < padding; j++) std::cout << " ";
             std::cout << "║" << std::endl;
         }

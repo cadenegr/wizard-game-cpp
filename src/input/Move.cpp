@@ -170,8 +170,8 @@ bool Move::executeMove(PlayerSeat* player, CenterTable* table) {
         return false;
     }
     
-    // Add the card to center table
-    table->addPlayedCard(chosenCard);
+    // Add the card to center table with player name
+    table->addPlayedCard(chosenCard, player->getPlayerName());
     
     std::cout << player->getPlayerName() << " played: " 
               << chosenCard.first << " " << chosenCard.second << std::endl;
