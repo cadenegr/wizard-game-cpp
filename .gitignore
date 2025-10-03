@@ -38,3 +38,7 @@ obj/
 *.su
 *.idb
 *.pdb
+
+# Project Assessment/Review files (internal development notes)
+PROJECT_ASSESSMENT.md
+*_ASSESSMENT.md
